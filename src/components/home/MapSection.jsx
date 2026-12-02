@@ -38,6 +38,19 @@ function getZoomForRadius(radiusMeters) {
   return 11;
 }
 
+function InvalidateOnMobileShow({ hiddenOnMobile }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!hiddenOnMobile) {
+      const timer = setTimeout(() => {
+        map.invalidateSize({ animate: false });
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+  }, [hiddenOnMobile, map]);
+  return null;
+}
+
 function RecenterMap({ center, radiusM, hasRoute }) {
   const map = useMap();
   useEffect(() => {
@@ -80,7 +93,7 @@ export default function MapSection({
         borderColor: 'var(--border-subtle)',
         borderRadius: 'var(--radius-lg)',
       }}
-      className={`flex-1 w-full border overflow-hidden h-[440px] lg:h-[640px] relative z-10 ${
+      className={`flex-1 w-full border overflow-hidden h-[440px] min-h-[400px] lg:h-[640px] relative z-10 ${
         hiddenOnMobile ? 'hidden lg:block' : 'block'
       }`}
     >
@@ -152,6 +165,7 @@ export default function MapSection({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
+        <InvalidateOnMobileShow hiddenOnMobile={hiddenOnMobile} />
         <RecenterMap center={coords} radiusM={radiusM} hasRoute={routeCoords.length > 1} />
 
         <Marker position={[coords.lat, coords.lng]} icon={userIcon}>

@@ -1,0 +1,90 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  --bg-canvas: #F4F1EA;
+  --bg-surface: #FAF8F4;
+  --bg-input: #FFFFFF;
+  --text-primary: #111111;
+  --text-muted: #625E57;
+  --accent-signal: #FF4D29;
+  --accent-signal-hover: #E33D1B;
+  --accent-live: #D2F865;
+  --border-subtle: rgba(17, 17, 17, 0.12);
+  --radius-lg: 24px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+  --radius-pill: 9999px;
+}
+
+.dark {
+  --bg-canvas: #0E0E0E;
+  --bg-surface: #171717;
+  --bg-input: #191919;
+  --text-primary: #F4F1EA;
+  --text-muted: #9A958C;
+  --border-subtle: #262626;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* تظبيط خريطة Leaflet لتنسجم مع الهوية */
+.leaflet-container {
+  font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  background-color: #EAE5DA;
+  z-index: 1;
+}
+
+.dark .leaflet-container {
+  background-color: #141514;
+}
+
+.leaflet-popup-content-wrapper {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 20px rgba(17, 17, 17, 0.12);
+}
+
+.leaflet-popup-tip {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Scrollbar خفيف ومتناسق */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(17, 17, 17, 0.18);
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(244, 241, 234, 0.2);
+}

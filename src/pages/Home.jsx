@@ -1,0 +1,344 @@
+import { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { List, Map as MapIcon } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import SearchFilterBar from '../components/home/SearchFilterBar';
+import PlacesList from '../components/home/PlacesList';
+import MapSection from '../components/home/MapSection';
+import { calcDistanceMeters, normalizePlaceDistance } from '../components/home/geoUtils';
+
+export default function Home() {
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [coords, setCoords] = useState({ lat: 30.0444, lng: 31.2357 });
+  const [locLabel, setLocLabel] = useState('القاهرة');
+  const [locLoading, setLocLoading] = useState(false);
+
+  const [categories, setCategories] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [radiusM, setRadiusM] = useState(1000);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPlaceId, setSelectedPlaceId] = useState(null);
+  const [mobileView, setMobileView] = useState('list');
+
+  const [places, setPlaces] = useState([]);
+  const [favorites, setFavorites] = useState(new Set());
+  const [loadingPlaces, setLoadingPlaces] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const [routeCoords, setRouteCoords] = useState([]);
+  const [routeInfo, setRouteInfo] = useState(null);
+  const [routeMode, setRouteMode] = useState('foot');
+  const [routeLoading, setRouteLoading] = useState(false);
+
+  const detectLocation = useCallback(() => {
+    if (!navigator.geolocation) {
+      setLocLabel('القاهرة (غير مدعوم)');
+      return;
+    }
+
+    setLocLoading(true);
+    const onSuccess = (pos) => {
+      setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      setLocLabel('موقعي الحالي');
+      setLocLoading(false);
+    };
+    const onError = (err) => {
+      if (err?.code === 1) setLocLabel('الإذن مرفوض — القاهرة');
+      else if (err?.code === 2) setLocLabel('الموقع غير متاح — القاهرة');
+      else setLocLabel('القاهرة (افتراضي)');
+      setLocLoading(false);
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onSuccess,
+      (err) => {
+        if (err?.code === 3) {
+          navigator.geolocation.getCurrentPosition(onSuccess, onError, {
+            enableHighAccuracy: false,
+            timeout: 8000,
+            maximumAge: 60000,
+          });
+        } else {
+          onError(err);
+        }
+      },
+      { enableHighAccuracy: true, timeout: 6000 }
+    );
+  }, []);
+
+  useEffect(() => {
+    detectLocation();
+  }, [detectLocation]);
+
+  useEffect(() => {
+    supabase
+      .from('categories')
+      .select('id, name_ar, name_en')
+      .order('name_ar')
+      .then(({ data }) => {
+        if (data) setCategories(data);
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setFavorites(new Set());
+      return;
+    }
+    supabase
+      .from('favorites')
+      .select('place_id')
+      .eq('user_id', user.id)
+      .then(({ data }) => {
+        if (data) setFavorites(new Set(data.map((item) => item.place_id)));
+      });
+  }, [user]);
+
+  const fetchPlaces = useCallback(async () => {
+    setLoadingPlaces(true);
+    setErrorMsg('');
+
+    try {
+      const { data: rpcData, error: rpcError } = await supabase.rpc('get_nearby_places', {
+        user_lat: coords.lat,
+        user_lng: coords.lng,
+        radius_m: Number(radiusM),
+        filter_category: selectedCategory || null,
+        search_text: searchQuery.trim() || null,
+      });
+
+      if (!rpcError && Array.isArray(rpcData)) {
+        setPlaces(rpcData.map((p) => ({ ...p, distance_m: normalizePlaceDistance(p, coords) })));
+        return;
+      }
+
+      let query = supabase.from('places').select('*').eq('status', 'approved');
+      if (selectedCategory) query = query.eq('category_id', selectedCategory);
+
+      const { data: rawPlaces, error: directError } = await query;
+      if (directError) throw directError;
+
+      const term = searchQuery.trim().toLowerCase();
+      const filtered = (rawPlaces || [])
+        .filter((p) => {
+          if (!term) return true;
+          return p.name?.toLowerCase().includes(term) || p.address?.toLowerCase().includes(term);
+        })
+        .map((p) => ({
+          ...p,
+          distance_m: calcDistanceMeters(coords.lat, coords.lng, p.latitude, p.longitude),
+        }))
+        .filter((p) => p.distance_m <= Number(radiusM))
+        .sort((a, b) => a.distance_m - b.distance_m);
+
+      setPlaces(filtered);
+    } catch (err) {
+      setErrorMsg(err.message || 'تعذر تحميل الأماكن');
+    } finally {
+      setLoadingPlaces(false);
+    }
+  }, [coords, radiusM, selectedCategory, searchQuery]);
+
+  useEffect(() => {
+    fetchPlaces();
+  }, [fetchPlaces]);
+
+  const drawRouteToPlace = useCallback(
+    async (place, mode = routeMode) => {
+      if (!place?.latitude || !place?.longitude) return;
+      setSelectedPlaceId(place.id);
+      setMobileView('map');
+      setRouteLoading(true);
+
+      const fallbackDist =
+        typeof place.distance_m === 'number'
+          ? place.distance_m
+          : calcDistanceMeters(coords.lat, coords.lng, place.latitude, place.longitude);
+      const fallbackLine = [
+        [coords.lat, coords.lng],
+        [place.latitude, place.longitude],
+      ];
+
+      try {
+        const profile = mode === 'driving' ? 'driving' : 'foot';
+        const url = `https://router.project-osrm.org/route/v1/${profile}/${coords.lng},${coords.lat};${place.longitude},${place.latitude}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.code === 'Ok' && data.routes?.length > 0) {
+          const best = data.routes[0];
+          setRouteCoords(best.geometry.coordinates.map(([lng, lat]) => [lat, lng]));
+          setRouteInfo({
+            place,
+            placeName: place.name,
+            distanceM: Math.round(best.distance),
+            durationMin: Math.max(1, Math.round(best.duration / 60)),
+            mode,
+          });
+          return;
+        }
+      } catch {
+        // fallback below
+      } finally {
+        setRouteLoading(false);
+      }
+
+      setRouteCoords(fallbackLine);
+      setRouteInfo({
+        place,
+        placeName: place.name,
+        distanceM: fallbackDist,
+        durationMin: Math.max(1, Math.round(fallbackDist / 80)),
+        mode,
+      });
+    },
+    [coords.lat, coords.lng, routeMode]
+  );
+
+  const clearRoute = useCallback(() => {
+    setRouteCoords([]);
+    setRouteInfo(null);
+    if (searchParams.get('routeTo')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('routeTo');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const targetId = searchParams.get('routeTo');
+    if (!targetId) return;
+
+    const match = places.find((p) => String(p.id) === String(targetId));
+    if (match) {
+      drawRouteToPlace(match);
+      return;
+    }
+
+    let cancelled = false;
+    supabase
+      .from('places')
+      .select('*')
+      .eq('id', targetId)
+      .single()
+      .then(({ data }) => {
+        if (!cancelled && data) drawRouteToPlace(data);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, places, drawRouteToPlace]);
+
+  const toggleFavorite = async (placeId) => {
+    if (!user) return;
+    const exists = favorites.has(placeId);
+    const next = new Set(favorites);
+    if (exists) next.delete(placeId);
+    else next.add(placeId);
+    setFavorites(next);
+
+    if (exists) {
+      await supabase.from('favorites').delete().eq('user_id', user.id).eq('place_id', placeId);
+    } else {
+      await supabase.from('favorites').insert({ user_id: user.id, place_id: placeId });
+    }
+  };
+
+  const categoryMap = Object.fromEntries(categories.map((c) => [c.id, c.name_ar]));
+
+  return (
+    <div dir="rtl" style={{ backgroundColor: 'var(--bg-canvas)' }} className="min-h-[calc(100vh-4rem)]">
+      <div className="max-w-7xl mx-auto px-4 py-5">
+        <div
+          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+          className="flex lg:hidden items-center gap-1.5 p-1 rounded-xl border mb-4 w-fit"
+        >
+          {[
+            { id: 'list', label: 'القائمة', Icon: List },
+            { id: 'map', label: 'الخريطة', Icon: MapIcon },
+          ].map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMobileView(id)}
+              style={
+                mobileView === id
+                  ? { backgroundColor: '#111111', color: '#D2F865' }
+                  : { color: 'var(--text-muted)' }
+              }
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer"
+            >
+              <Icon className="w-3.5 h-3.5" strokeWidth={2} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-col lg:flex-row gap-5 items-start">
+          <aside
+            className={`w-full lg:w-[470px] lg:shrink-0 space-y-3.5 ${
+              mobileView === 'map' ? 'hidden lg:block' : 'block'
+            }`}
+          >
+            <SearchFilterBar
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              locLabel={locLabel}
+              locLoading={locLoading}
+              onDetectLocation={detectLocation}
+              radiusM={radiusM}
+              onRadiusChange={setRadiusM}
+              categories={categories}
+              selectedCategory={selectedCategory}
+              onCategoryChange={setSelectedCategory}
+            />
+
+            {errorMsg && (
+              <div
+                style={{ borderColor: '#FF4D29', color: '#FF4D29' }}
+                className="p-3 rounded-2xl border text-[12px] font-medium"
+              >
+                {errorMsg}
+              </div>
+            )}
+
+            <PlacesList
+              places={places}
+              loading={loadingPlaces}
+              categoryMap={categoryMap}
+              favorites={favorites}
+              canFavorite={Boolean(user)}
+              onToggleFavorite={toggleFavorite}
+              selectedPlaceId={selectedPlaceId}
+              onSelectPlace={setSelectedPlaceId}
+              onDrawRoute={drawRouteToPlace}
+            />
+          </aside>
+
+          <MapSection
+            hiddenOnMobile={mobileView === 'list'}
+            coords={coords}
+            radiusM={radiusM}
+            places={places}
+            selectedPlaceId={selectedPlaceId}
+            onSelectPlace={setSelectedPlaceId}
+            routeCoords={routeCoords}
+            routeInfo={routeInfo}
+            routeMode={routeMode}
+            routeLoading={routeLoading}
+            onChangeRouteMode={(mode) => {
+              setRouteMode(mode);
+              if (routeInfo?.place) drawRouteToPlace(routeInfo.place, mode);
+            }}
+            onDrawRoute={drawRouteToPlace}
+            onClearRoute={clearRoute}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -38,16 +38,34 @@ function getZoomForRadius(radiusMeters) {
   return 11;
 }
 
-function InvalidateOnMobileShow({ hiddenOnMobile }) {
+function AutoResizeMap({ hiddenOnMobile }) {
   const map = useMap();
+
   useEffect(() => {
-    if (!hiddenOnMobile) {
-      const timer = setTimeout(() => {
-        map.invalidateSize({ animate: false });
-      }, 120);
-      return () => clearTimeout(timer);
+    const container = map.getContainer();
+    if (!container) return;
+
+    const refresh = () => {
+      map.invalidateSize({ animate: false });
+    };
+
+    refresh();
+    const t1 = setTimeout(refresh, 100);
+    const t2 = setTimeout(refresh, 350);
+
+    let observer;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(refresh);
+      observer.observe(container);
     }
-  }, [hiddenOnMobile, map]);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      observer?.disconnect();
+    };
+  }, [map, hiddenOnMobile]);
+
   return null;
 }
 
@@ -165,7 +183,7 @@ export default function MapSection({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <InvalidateOnMobileShow hiddenOnMobile={hiddenOnMobile} />
+        <AutoResizeMap hiddenOnMobile={hiddenOnMobile} />
         <RecenterMap center={coords} radiusM={radiusM} hasRoute={routeCoords.length > 1} />
 
         <Marker position={[coords.lat, coords.lng]} icon={userIcon}>

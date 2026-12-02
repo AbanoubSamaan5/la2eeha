@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+
 :root {
   --bg-canvas: #F4F1EA;
   --bg-surface: #FAF8F4;
@@ -87,4 +88,15 @@ body {
 
 .dark ::-webkit-scrollbar-thumb {
   background: rgba(244, 241, 234, 0.2);
+}
+.leaflet-container {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 400px;
+  font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  background-color: #EAE5DA;
+}
+
+.leaflet-tile-pane {
+  opacity: 1 !important;
 }

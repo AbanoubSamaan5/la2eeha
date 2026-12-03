@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Mail, Lock, User, Phone, Store } from 'lucide-react';
+import { Mail, Lock, User, Phone, Store } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import BrandLogo from '../components/BrandLogo';
 
 export default function AuthPage() {
   const { signIn, signUp } = useAuth();
@@ -57,30 +58,12 @@ export default function AuthPage() {
   return (
     <div
       dir="rtl"
-      style={{ backgroundColor: 'var(--bg-canvas)' }}
-      className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4"
+      className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 py-10 relative overflow-hidden"
     >
-      <div
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-subtle)',
-          borderRadius: 'var(--radius-lg)',
-        }}
-        className="w-full max-w-md border p-6 sm:p-8"
-      >
-        <div className="flex flex-col items-center text-center mb-6">
-          <div
-            style={{
-              backgroundColor: '#FF4D29',
-              color: '#FFFFFF',
-              borderRadius: 'var(--radius-md)',
-            }}
-            className="w-12 h-12 flex items-center justify-center mb-3"
-          >
-            <MapPin className="w-6 h-6" strokeWidth={2} />
-          </div>
-          <h1 className="text-[20px] font-bold">منصة لاقيها</h1>
-          <p style={{ color: 'var(--text-muted)' }} className="text-[12px] mt-1">
+      <div className="laq-card w-full max-w-md p-6 sm:p-8 relative z-10">
+        <div className="flex flex-col items-center text-center mb-6 space-y-2">
+          <BrandLogo showTagline size="lg" />
+          <p style={{ color: 'var(--text-muted)' }} className="text-[12.5px] font-medium pt-1">
             {mode === 'login'
               ? 'سجل الدخول للوصول إلى حسابك والمفضلة والتقييمات'
               : 'أنشئ حساباً جديداً للبحث عن الخدمات أو إضافة مكانك'}
@@ -89,11 +72,10 @@ export default function AuthPage() {
 
         <div
           style={{
-            backgroundColor: 'var(--bg-canvas)',
+            backgroundColor: 'var(--bg-surface-muted)',
             borderColor: 'var(--border-subtle)',
-            borderRadius: 'var(--radius-sm)',
           }}
-          className="grid grid-cols-2 p-1 border mb-6 text-[12px] font-semibold"
+          className="grid grid-cols-2 p-1.5 rounded-2xl border mb-6 text-[13px] font-bold"
         >
           <button
             type="button"
@@ -103,10 +85,13 @@ export default function AuthPage() {
             }}
             style={
               mode === 'login'
-                ? { backgroundColor: '#111111', color: '#D2F865', borderRadius: '8px' }
+                ? {
+                    background: 'linear-gradient(135deg, #2185FF 0%, #0D5BE1 100%)',
+                    color: '#FFFFFF',
+                  }
                 : { color: 'var(--text-muted)' }
             }
-            className="py-2 transition cursor-pointer"
+            className="py-2 rounded-xl transition cursor-pointer"
           >
             تسجيل الدخول
           </button>
@@ -118,10 +103,13 @@ export default function AuthPage() {
             }}
             style={
               mode === 'register'
-                ? { backgroundColor: '#111111', color: '#D2F865', borderRadius: '8px' }
+                ? {
+                    background: 'linear-gradient(135deg, #2185FF 0%, #0D5BE1 100%)',
+                    color: '#FFFFFF',
+                  }
                 : { color: 'var(--text-muted)' }
             }
-            className="py-2 transition cursor-pointer"
+            className="py-2 rounded-xl transition cursor-pointer"
           >
             حساب جديد
           </button>
@@ -130,11 +118,11 @@ export default function AuthPage() {
         {errorMsg && (
           <div
             style={{
-              backgroundColor: '#FF4D29',
-              color: '#FFFFFF',
-              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              borderColor: 'rgba(239, 68, 68, 0.35)',
+              color: '#DC2626',
             }}
-            className="mb-4 p-3 text-[12px] font-semibold"
+            className="mb-4 p-3 rounded-xl border text-[12px] font-bold"
           >
             {errorMsg}
           </div>
@@ -143,11 +131,11 @@ export default function AuthPage() {
         {infoMsg && (
           <div
             style={{
-              backgroundColor: '#D2F865',
-              color: '#111111',
-              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'rgba(16, 185, 129, 0.14)',
+              borderColor: 'rgba(16, 185, 129, 0.35)',
+              color: '#047857',
             }}
-            className="mb-4 p-3 text-[12px] font-semibold"
+            className="mb-4 p-3 rounded-xl border text-[12px] font-bold"
           >
             {infoMsg}
           </div>
@@ -157,12 +145,12 @@ export default function AuthPage() {
           {mode === 'register' && (
             <>
               <div>
-                <label className="block text-[11px] font-semibold mb-1">الاسم الكامل</label>
+                <label className="block text-[12px] font-bold mb-1.5">الاسم الكامل</label>
                 <div className="relative">
                   <User
-                    style={{ color: 'var(--text-muted)' }}
-                    className="w-4 h-4 absolute right-3 top-3"
-                    strokeWidth={2}
+                    style={{ color: 'var(--brand-blue)' }}
+                    className="w-4 h-4 absolute right-3.5 top-3.5"
+                    strokeWidth={2.2}
                   />
                   <input
                     type="text"
@@ -170,63 +158,52 @@ export default function AuthPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="مثال: أحمد محمود"
-                    style={{
-                      backgroundColor: 'var(--bg-input)',
-                      borderColor: 'var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                    }}
-                    className="w-full pr-9 pl-3 py-2.5 border text-[14px]"
+                    className="laq-input w-full pr-10 pl-3.5 py-2.5 text-[14px]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold mb-1">رقم الهاتف</label>
+                <label className="block text-[12px] font-bold mb-1.5">رقم الهاتف</label>
                 <div className="relative">
                   <Phone
-                    style={{ color: 'var(--text-muted)' }}
-                    className="w-4 h-4 absolute right-3 top-3"
-                    strokeWidth={2}
+                    style={{ color: 'var(--brand-blue)' }}
+                    className="w-4 h-4 absolute right-3.5 top-3.5"
+                    strokeWidth={2.2}
                   />
                   <input
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="01xxxxxxxxx"
-                    style={{
-                      backgroundColor: 'var(--bg-input)',
-                      borderColor: 'var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                    }}
-                    className="w-full pr-9 pl-3 py-2.5 border text-[14px] font-mono"
+                    className="laq-input w-full pr-10 pl-3.5 py-2.5 text-[14px] font-mono"
                     dir="ltr"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold mb-1">نوع الحساب</label>
-                <div className="grid grid-cols-2 gap-2">
+                <label className="block text-[12px] font-bold mb-1.5">نوع الحساب</label>
+                <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setRole('user')}
                     style={
                       role === 'user'
                         ? {
-                            backgroundColor: '#111111',
-                            color: '#D2F865',
-                            borderColor: '#111111',
-                            borderRadius: 'var(--radius-sm)',
+                            backgroundColor: 'var(--brand-sky)',
+                            color: 'var(--brand-navy)',
+                            borderColor: 'var(--brand-blue)',
                           }
                         : {
-                            backgroundColor: 'var(--bg-input)',
+                            backgroundColor: 'var(--bg-surface-muted)',
+                            color: 'var(--text-muted)',
                             borderColor: 'var(--border-subtle)',
-                            borderRadius: 'var(--radius-sm)',
                           }
                     }
-                    className="flex items-center justify-center gap-2 py-2.5 px-3 border text-[12px] font-semibold transition cursor-pointer"
+                    className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-[12.5px] font-bold transition cursor-pointer"
                   >
-                    <User className="w-4 h-4" strokeWidth={2} />
+                    <User className="w-4 h-4" strokeWidth={2.2} />
                     <span>مستخدم باحث</span>
                   </button>
                   <button
@@ -235,20 +212,19 @@ export default function AuthPage() {
                     style={
                       role === 'owner'
                         ? {
-                            backgroundColor: '#111111',
-                            color: '#D2F865',
-                            borderColor: '#111111',
-                            borderRadius: 'var(--radius-sm)',
+                            backgroundColor: 'var(--brand-sky)',
+                            color: 'var(--brand-navy)',
+                            borderColor: 'var(--brand-blue)',
                           }
                         : {
-                            backgroundColor: 'var(--bg-input)',
+                            backgroundColor: 'var(--bg-surface-muted)',
+                            color: 'var(--text-muted)',
                             borderColor: 'var(--border-subtle)',
-                            borderRadius: 'var(--radius-sm)',
                           }
                     }
-                    className="flex items-center justify-center gap-2 py-2.5 px-3 border text-[12px] font-semibold transition cursor-pointer"
+                    className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-[12.5px] font-bold transition cursor-pointer"
                   >
-                    <Store className="w-4 h-4" strokeWidth={2} />
+                    <Store className="w-4 h-4" strokeWidth={2.2} />
                     <span>صاحب نشاط</span>
                   </button>
                 </div>
@@ -257,12 +233,12 @@ export default function AuthPage() {
           )}
 
           <div>
-            <label className="block text-[11px] font-semibold mb-1">البريد الإلكتروني</label>
+            <label className="block text-[12px] font-bold mb-1.5">البريد الإلكتروني</label>
             <div className="relative">
               <Mail
-                style={{ color: 'var(--text-muted)' }}
-                className="w-4 h-4 absolute right-3 top-3"
-                strokeWidth={2}
+                style={{ color: 'var(--brand-blue)' }}
+                className="w-4 h-4 absolute right-3.5 top-3.5"
+                strokeWidth={2.2}
               />
               <input
                 type="email"
@@ -270,23 +246,18 @@ export default function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
-                style={{
-                  backgroundColor: 'var(--bg-input)',
-                  borderColor: 'var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                }}
-                className="w-full pr-9 pl-3 py-2.5 border text-[14px]"
+                className="laq-input w-full pr-10 pl-3.5 py-2.5 text-[14px]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold mb-1">كلمة المرور</label>
+            <label className="block text-[12px] font-bold mb-1.5">كلمة المرور</label>
             <div className="relative">
               <Lock
-                style={{ color: 'var(--text-muted)' }}
-                className="w-4 h-4 absolute right-3 top-3"
-                strokeWidth={2}
+                style={{ color: 'var(--brand-blue)' }}
+                className="w-4 h-4 absolute right-3.5 top-3.5"
+                strokeWidth={2.2}
               />
               <input
                 type="password"
@@ -295,12 +266,7 @@ export default function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                style={{
-                  backgroundColor: 'var(--bg-input)',
-                  borderColor: 'var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                }}
-                className="w-full pr-9 pl-3 py-2.5 border text-[14px]"
+                className="laq-input w-full pr-10 pl-3.5 py-2.5 text-[14px]"
               />
             </div>
           </div>
@@ -308,18 +274,13 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={loading}
-            style={{
-              backgroundColor: '#FF4D29',
-              color: '#FFFFFF',
-              borderRadius: 'var(--radius-sm)',
-            }}
-            className="w-full py-2.5 text-[13px] font-semibold hover:opacity-95 disabled:opacity-60 transition cursor-pointer"
+            className="laq-btn-primary w-full py-3 !rounded-2xl text-[14px] font-extrabold disabled:opacity-60 cursor-pointer"
           >
             {loading
               ? 'جاري التنفيذ...'
               : mode === 'login'
               ? 'تسجيل الدخول'
-              : 'إنشاء الحساب'}
+              : 'إنشاء حساب جديد'}
           </button>
         </form>
       </div>

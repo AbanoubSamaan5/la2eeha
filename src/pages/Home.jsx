@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { List, Map as MapIcon } from 'lucide-react';
+import { List, Map as MapIcon, MapPin, Sparkles } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import SearchFilterBar from '../components/home/SearchFilterBar';
@@ -248,14 +248,54 @@ export default function Home() {
     }
   };
 
-  const categoryMap = Object.fromEntries(categories.map((c) => [c.id, c.name_ar]));
-
   return (
-    <div dir="rtl" style={{ backgroundColor: 'var(--bg-canvas)' }} className="min-h-[calc(100vh-4rem)]">
-      <div className="max-w-7xl mx-auto px-4 py-5">
+    <div dir="rtl" className="min-h-[calc(100vh-4rem)]">
+      <div className="max-w-7xl mx-auto px-4 py-5 space-y-4">
+        {/* شريط ترحيبي سماوي مدمج بهوية لاقيها */}
         <div
-          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-          className="flex lg:hidden items-center gap-1.5 p-1 rounded-xl border mb-4 w-fit"
+          style={{
+            background: 'linear-gradient(125deg, #082E73 0%, #0E4BB2 52%, #1A75FF 100%)',
+            boxShadow: '0 14px 34px -14px rgba(11, 59, 140, 0.45)',
+          }}
+          className="rounded-3xl px-5 py-4 text-white relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="relative z-10 space-y-0.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/15 px-2.5 py-0.5 rounded-full">
+              <Sparkles className="w-3.5 h-3.5" strokeWidth={2.2} />
+              <span>كل اللي محتاجه .. في مكان واحد</span>
+            </div>
+            <h1 className="text-[19px] sm:text-[22px] font-black tracking-tight">
+              خدماتك القريبة بضغطة زر
+            </h1>
+            <p className="text-[12px] text-blue-100/90 font-medium">
+              مطاعم، مستشفيات، صيدليات ومحلات حواليك مع أسرع مسار للوصول.
+            </p>
+          </div>
+
+          <div className="relative z-10 flex items-center gap-2 shrink-0">
+            <div className="bg-white/15 backdrop-blur-sm border border-white/20 rounded-2xl px-3.5 py-2 flex items-center gap-2 text-[12px] font-bold">
+              <MapPin className="w-4 h-4 text-sky-200" strokeWidth={2.2} />
+              <span className="tabular-nums">
+                {loadingPlaces ? '...' : `${places.length} مكان قريب`}
+              </span>
+            </div>
+          </div>
+
+          {/* لمسة سحابية زخرفية خفيفة */}
+          <div
+            aria-hidden="true"
+            className="absolute -left-10 -bottom-12 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none"
+          />
+        </div>
+
+        {/* تبديل القائمة والخريطة على الموبايل */}
+        <div
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+            boxShadow: 'var(--shadow-card)',
+          }}
+          className="flex lg:hidden items-center gap-1.5 p-1.5 rounded-full border w-fit"
         >
           {[
             { id: 'list', label: 'القائمة', Icon: List },
@@ -267,12 +307,15 @@ export default function Home() {
               onClick={() => setMobileView(id)}
               style={
                 mobileView === id
-                  ? { backgroundColor: '#111111', color: '#D2F865' }
+                  ? {
+                      background: 'linear-gradient(135deg, #2185FF 0%, #0D5BE1 100%)',
+                      color: '#FFFFFF',
+                    }
                   : { color: 'var(--text-muted)' }
               }
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-bold transition cursor-pointer"
             >
-              <Icon className="w-3.5 h-3.5" strokeWidth={2} />
+              <Icon className="w-3.5 h-3.5" strokeWidth={2.2} />
               <span>{label}</span>
             </button>
           ))}
@@ -299,8 +342,12 @@ export default function Home() {
 
             {errorMsg && (
               <div
-                style={{ borderColor: '#FF4D29', color: '#FF4D29' }}
-                className="p-3 rounded-2xl border text-[12px] font-medium"
+                style={{
+                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                  borderColor: 'rgba(239, 68, 68, 0.35)',
+                  color: '#DC2626',
+                }}
+                className="p-3.5 rounded-2xl border text-[12px] font-bold"
               >
                 {errorMsg}
               </div>
@@ -309,7 +356,7 @@ export default function Home() {
             <PlacesList
               places={places}
               loading={loadingPlaces}
-              categoryMap={categoryMap}
+              categories={categories}
               favorites={favorites}
               canFavorite={Boolean(user)}
               onToggleFavorite={toggleFavorite}
@@ -324,8 +371,11 @@ export default function Home() {
             coords={coords}
             radiusM={radiusM}
             places={places}
+            categories={categories}
+            selectedCategory={selectedCategory}
             selectedPlaceId={selectedPlaceId}
             onSelectPlace={setSelectedPlaceId}
+            onRecenterLocation={detectLocation}
             routeCoords={routeCoords}
             routeInfo={routeInfo}
             routeMode={routeMode}

@@ -9,9 +9,11 @@ import {
   Navigation,
   ArrowRight,
   Send,
+  ExternalLink,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { getCategoryVisual } from '../components/home/categoryMeta';
 
 const priceLabel = {
   low: 'اقتصادي',
@@ -30,7 +32,7 @@ export default function PlaceDetails() {
   const { user, role } = useAuth();
 
   const [place, setPlace] = useState(null);
-  const [categoryName, setCategoryName] = useState('');
+  const [category, setCategory] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [isFavorite, setIsFavorite] = useState(false);
 
@@ -58,10 +60,10 @@ export default function PlaceDetails() {
       if (placeData?.category_id) {
         const { data: catData } = await supabase
           .from('categories')
-          .select('name_ar')
+          .select('id, name_ar, name_en')
           .eq('id', placeData.category_id)
           .single();
-        if (catData?.name_ar) setCategoryName(catData.name_ar);
+        if (catData) setCategory(catData);
       }
 
       const { data: reviewsData } = await supabase
@@ -146,7 +148,11 @@ export default function PlaceDetails() {
 
   if (loading) {
     return (
-      <div dir="rtl" className="max-w-4xl mx-auto px-4 py-10 text-center text-[13px]">
+      <div
+        dir="rtl"
+        style={{ color: 'var(--text-muted)' }}
+        className="max-w-4xl mx-auto px-4 py-12 text-center text-[13.5px] font-bold"
+      >
         جاري تحميل تفاصيل المكان...
       </div>
     );
@@ -155,21 +161,13 @@ export default function PlaceDetails() {
   if (errorMsg || !place) {
     return (
       <div dir="rtl" className="max-w-4xl mx-auto px-4 py-10 space-y-4">
-        <div
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-            borderRadius: 'var(--radius-lg)',
-          }}
-          className="border p-6 text-center space-y-3"
-        >
-          <p className="text-[16px] font-bold">{errorMsg || 'المكان غير موجود'}</p>
+        <div className="laq-card p-8 text-center space-y-3">
+          <p className="text-[16px] font-extrabold">{errorMsg || 'المكان غير موجود'}</p>
           <Link
             to="/"
-            style={{ backgroundColor: '#111111', color: '#D2F865', borderRadius: 'var(--radius-sm)' }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold"
+            className="laq-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-bold"
           >
-            <ArrowRight className="w-4 h-4" strokeWidth={2} />
+            <ArrowRight className="w-4 h-4" strokeWidth={2.2} />
             <span>العودة للاستكشاف</span>
           </Link>
         </div>
@@ -178,27 +176,22 @@ export default function PlaceDetails() {
   }
 
   const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}`;
+  const catVisual = getCategoryVisual(category);
+  const CatIcon = catVisual.Icon;
 
   return (
     <div dir="rtl" className="max-w-4xl mx-auto px-4 py-6 space-y-5">
       <Link
         to="/"
-        style={{ color: 'var(--text-muted)' }}
-        className="inline-flex items-center gap-1.5 text-[12px] font-semibold hover:underline"
+        style={{ color: 'var(--brand-navy)' }}
+        className="inline-flex items-center gap-1.5 text-[13px] font-bold hover:underline"
       >
-        <ArrowRight className="w-4 h-4" strokeWidth={2} />
+        <ArrowRight className="w-4 h-4" strokeWidth={2.2} />
         <span>العودة إلى الخريطة والقائمة</span>
       </Link>
 
-      {/* كارت التفاصيل الرئيسي بـ 24px */}
-      <section
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-subtle)',
-          borderRadius: 'var(--radius-lg)',
-        }}
-        className="border p-5 sm:p-6 space-y-5"
-      >
+      {/* كارت التفاصيل الرئيسي */}
+      <section className="laq-card p-5 sm:p-7 space-y-5">
         {Array.isArray(place.images) && place.images.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {place.images.slice(0, 2).map((imgUrl, idx) => (
@@ -206,95 +199,126 @@ export default function PlaceDetails() {
                 key={idx}
                 src={imgUrl}
                 alt={place.name}
-                style={{ borderRadius: 'var(--radius-md)' }}
-                className="w-full h-48 object-cover border border-black/10"
+                style={{ borderColor: 'var(--border-subtle)' }}
+                className="w-full h-52 object-cover rounded-2xl border"
               />
             ))}
           </div>
         )}
 
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-[20px] font-bold">{place.name}</h1>
-              {categoryName && (
-                <span
-                  style={{
-                    backgroundColor: 'var(--bg-canvas)',
-                    borderColor: 'var(--border-subtle)',
-                  }}
-                  className="px-3 py-0.5 rounded-full text-[11px] font-semibold border"
-                >
-                  {categoryName}
-                </span>
-              )}
-              {(role === 'admin' || user?.id === place.owner_id) && (
-                <span
-                  style={{
-                    backgroundColor: place.status === 'approved' ? '#D2F865' : 'var(--bg-canvas)',
-                    color: '#111111',
-                  }}
-                  className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold"
-                >
-                  {statusLabel[place.status] || place.status}
-                </span>
-              )}
-            </div>
+          <div className="flex items-start gap-3.5">
+            <span
+              style={{ backgroundColor: catVisual.bg }}
+              className="w-12 h-12 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-sm"
+            >
+              <CatIcon className="w-6 h-6" strokeWidth={2.2} />
+            </span>
 
-            <p style={{ color: 'var(--text-muted)' }} className="text-[12px] flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 shrink-0" strokeWidth={2} />
-              <span>{place.address}</span>
-            </p>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-[21px] sm:text-[23px] font-black">{place.name}</h1>
+                {category?.name_ar && (
+                  <span
+                    style={{
+                      backgroundColor: catVisual.softBg,
+                      color: catVisual.color,
+                    }}
+                    className="px-3 py-0.5 rounded-full text-[11px] font-bold"
+                  >
+                    {category.name_ar}
+                  </span>
+                )}
+                {(role === 'admin' || user?.id === place.owner_id) && (
+                  <span
+                    style={{
+                      backgroundColor:
+                        place.status === 'approved'
+                          ? 'rgba(16, 185, 129, 0.15)'
+                          : 'var(--brand-sky)',
+                      color: place.status === 'approved' ? '#047857' : 'var(--brand-navy)',
+                    }}
+                    className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold"
+                  >
+                    {statusLabel[place.status] || place.status}
+                  </span>
+                )}
+              </div>
+
+              <p
+                style={{ color: 'var(--text-muted)' }}
+                className="text-[13px] font-medium flex items-center gap-1.5"
+              >
+                <MapPin className="w-4 h-4 shrink-0" strokeWidth={2.2} />
+                <span>{place.address}</span>
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {user && (
               <button
                 type="button"
                 onClick={handleToggleFavorite}
                 style={{
-                  backgroundColor: isFavorite ? '#D2F865' : 'var(--bg-input)',
-                  borderColor: 'var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: isFavorite ? 'rgba(239, 68, 68, 0.12)' : 'var(--bg-surface-muted)',
+                  borderColor: isFavorite ? 'rgba(239, 68, 68, 0.35)' : 'var(--border-subtle)',
+                  color: isFavorite ? '#EF4444' : 'var(--text-primary)',
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 border text-[12px] font-semibold transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-[12px] font-bold transition cursor-pointer"
               >
                 <Heart
                   className="w-4 h-4"
-                  strokeWidth={2}
-                  fill={isFavorite ? '#111111' : 'none'}
+                  strokeWidth={2.2}
+                  fill={isFavorite ? '#EF4444' : 'none'}
                 />
                 <span>{isFavorite ? 'محفوظ' : 'حفظ'}</span>
               </button>
             )}
 
+            {place.phone && (
+              <a
+                href={`tel:${place.phone}`}
+                className="laq-btn-soft flex items-center gap-1.5 px-3.5 py-2 text-[12px] font-bold"
+              >
+                <Phone className="w-4 h-4" strokeWidth={2.2} />
+                <span>اتصال</span>
+              </a>
+            )}
+
+            <Link
+              to={`/?routeTo=${place.id}`}
+              className="laq-btn-primary flex items-center gap-1.5 px-4 py-2 text-[12px] font-bold"
+            >
+              <Navigation className="w-4 h-4" strokeWidth={2.2} />
+              <span>بدء الرحلة</span>
+            </Link>
+
             <a
               href={directionsUrl}
               target="_blank"
               rel="noreferrer"
-              style={{
-                backgroundColor: '#FF4D29',
-                color: '#FFFFFF',
-                borderRadius: 'var(--radius-sm)',
-              }}
-              className="flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold transition"
+              className="laq-btn-navy flex items-center gap-1.5 px-3.5 py-2 text-[12px] font-bold"
             >
-              <Navigation className="w-4 h-4" strokeWidth={2} />
-              <span>فتح الاتجاهات</span>
+              <ExternalLink className="w-3.5 h-3.5" strokeWidth={2.2} />
+              <span>خرائط جوجل</span>
             </a>
           </div>
         </div>
 
         {place.description && (
-          <p className="text-[13px] leading-relaxed">{place.description}</p>
+          <p className="text-[13.5px] leading-relaxed font-medium">{place.description}</p>
         )}
 
         <div
           style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
-          className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t text-[12px]"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t text-[12.5px]"
         >
-          <div className="flex items-center gap-1.5 font-semibold text-[#111111] tabular-nums">
-            <Star className="w-4 h-4" strokeWidth={2} />
+          <div
+            style={{ color: 'var(--text-primary)' }}
+            className="flex items-center gap-1.5 font-bold tabular-nums"
+          >
+            <Star className="w-4 h-4" strokeWidth={2} fill="#F59E0B" color="#F59E0B" />
             <span>
               {Number(place.avg_rating || 0).toFixed(1)} ({place.reviews_count || 0} تقييم)
             </span>
@@ -302,7 +326,10 @@ export default function PlaceDetails() {
 
           {place.price_level && (
             <div>
-              المستوى: <strong className="text-[#111111]">{priceLabel[place.price_level]}</strong>
+              المستوى:{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>
+                {priceLabel[place.price_level]}
+              </strong>
             </div>
           )}
 
@@ -321,42 +348,51 @@ export default function PlaceDetails() {
           )}
         </div>
 
-        <p style={{ color: 'var(--text-muted)' }} className="text-[11px] font-mono tabular-nums" dir="ltr">
+        <p
+          style={{ color: 'var(--text-muted)' }}
+          className="text-[11px] font-mono tabular-nums"
+          dir="ltr"
+        >
           LAT: {place.latitude} | LNG: {place.longitude}
         </p>
       </section>
 
       {/* قسم التقييمات */}
-      <section
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-subtle)',
-          borderRadius: 'var(--radius-lg)',
-        }}
-        className="border p-5 sm:p-6 space-y-5"
-      >
-        <h2 className="text-[16px] font-bold">التقييمات والمراجعات ({reviews.length})</h2>
+      <section className="laq-card p-5 sm:p-7 space-y-5">
+        <h2 className="text-[17px] font-extrabold">التقييمات والمراجعات ({reviews.length})</h2>
 
         {user ? (
-          <form onSubmit={handleReviewSubmit} className="space-y-3 pb-4 border-b border-black/10">
-            <div className="flex items-center gap-3">
-              <label className="text-[12px] font-semibold">تقييمك:</label>
-              <select
-                value={rating}
-                onChange={(e) => setRating(Number(e.target.value))}
-                style={{
-                  backgroundColor: 'var(--bg-input)',
-                  borderColor: 'var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                }}
-                className="border px-3 py-1.5 text-[12px] font-semibold tabular-nums"
-              >
-                {[5, 4, 3, 2, 1].map((num) => (
-                  <option key={num} value={num}>
-                    {num} من 5
-                  </option>
+          <form
+            onSubmit={handleReviewSubmit}
+            style={{ borderColor: 'var(--border-subtle)' }}
+            className="space-y-3 pb-5 border-b"
+          >
+            <div className="flex items-center gap-3 flex-wrap">
+              <label className="text-[12.5px] font-bold">تقييمك:</label>
+              <div className="flex items-center gap-1">
+                {[1, 2, 3, 4, 5].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setRating(num)}
+                    aria-label={`${num} نجوم`}
+                    className="p-1 cursor-pointer transition hover:scale-110"
+                  >
+                    <Star
+                      className="w-5 h-5"
+                      strokeWidth={2}
+                      fill={num <= rating ? '#F59E0B' : 'none'}
+                      color={num <= rating ? '#F59E0B' : 'var(--text-muted)'}
+                    />
+                  </button>
                 ))}
-              </select>
+              </div>
+              <span
+                style={{ color: 'var(--brand-navy)' }}
+                className="text-[12px] font-bold tabular-nums"
+              >
+                {rating} من 5
+              </span>
             </div>
 
             <textarea
@@ -364,31 +400,25 @@ export default function PlaceDetails() {
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="اكتب تجربتك أو ملاحظتك عن المكان..."
-              style={{
-                backgroundColor: 'var(--bg-input)',
-                borderColor: 'var(--border-subtle)',
-                borderRadius: 'var(--radius-md)',
-              }}
-              className="w-full p-3 border text-[13px] focus:outline-none"
+              className="laq-input w-full p-3 text-[13px]"
             />
 
             <button
               type="submit"
               disabled={submittingReview}
-              style={{
-                backgroundColor: '#111111',
-                color: '#D2F865',
-                borderRadius: 'var(--radius-sm)',
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold cursor-pointer"
+              className="laq-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-bold cursor-pointer"
             >
-              <Send className="w-3.5 h-3.5" strokeWidth={2} />
+              <Send className="w-3.5 h-3.5" strokeWidth={2.2} />
               <span>{submittingReview ? 'جاري الحفظ...' : 'حفظ التقييم'}</span>
             </button>
           </form>
         ) : (
-          <p style={{ color: 'var(--text-muted)' }} className="text-[12px]">
-            <Link to="/auth" className="underline font-semibold text-[#111111]">
+          <p style={{ color: 'var(--text-muted)' }} className="text-[12.5px] font-medium">
+            <Link
+              to="/auth"
+              style={{ color: 'var(--brand-blue)' }}
+              className="underline font-bold"
+            >
               سجل الدخول
             </Link>{' '}
             لإضافة تقييمك على هذا المكان.
@@ -396,28 +426,23 @@ export default function PlaceDetails() {
         )}
 
         {reviews.length === 0 ? (
-          <p style={{ color: 'var(--text-muted)' }} className="text-[12px]">
+          <p style={{ color: 'var(--text-muted)' }} className="text-[12.5px]">
             لا توجد تقييمات حتى الآن.
           </p>
         ) : (
           <div className="space-y-3">
             {reviews.map((rev) => (
-              <div
-                key={rev.id}
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-subtle)',
-                  borderRadius: 'var(--radius-md)',
-                }}
-                className="border p-3.5 space-y-1"
-              >
-                <div className="flex items-center justify-between text-[12px]">
-                  <span className="font-bold">
+              <div key={rev.id} className="laq-card-soft p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-[12.5px]">
+                  <span className="font-extrabold">
                     {rev.profiles?.full_name || 'مستخدم'}
                   </span>
-                  <span className="font-bold tabular-nums">{rev.rating} / 5</span>
+                  <span className="flex items-center gap-1 font-extrabold tabular-nums">
+                    <Star className="w-3.5 h-3.5" fill="#F59E0B" color="#F59E0B" />
+                    {rev.rating} / 5
+                  </span>
                 </div>
-                {rev.comment && <p className="text-[12px]">{rev.comment}</p>}
+                {rev.comment && <p className="text-[12.5px] font-medium">{rev.comment}</p>}
               </div>
             ))}
           </div>

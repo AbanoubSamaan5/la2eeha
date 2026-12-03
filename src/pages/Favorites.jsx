@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, MapPin, Star, Compass, Trash2, ArrowRight } from 'lucide-react';
+import { Heart, MapPin, Star, Compass, Trash2, ArrowRight, Navigation } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { getCategoryVisual } from '../components/home/categoryMeta';
 
 export default function Favorites() {
   const { user, loading: authLoading } = useAuth();
@@ -23,7 +24,7 @@ export default function Favorites() {
 
     try {
       const [{ data: cats }, { data: favRows, error: favError }] = await Promise.all([
-        supabase.from('categories').select('id, name_ar'),
+        supabase.from('categories').select('id, name_ar, name_en'),
         supabase
           .from('favorites')
           .select('place_id, created_at, places(*)')
@@ -34,7 +35,7 @@ export default function Favorites() {
       if (favError) throw favError;
 
       if (cats) {
-        setCategoriesMap(Object.fromEntries(cats.map((c) => [c.id, c.name_ar])));
+        setCategoriesMap(Object.fromEntries(cats.map((c) => [c.id, c])));
       }
 
       const extracted = (favRows || [])
@@ -68,7 +69,11 @@ export default function Favorites() {
 
   if (authLoading || loading) {
     return (
-      <div dir="rtl" className="max-w-5xl mx-auto px-4 py-10 text-center text-[13px]">
+      <div
+        dir="rtl"
+        style={{ color: 'var(--text-muted)' }}
+        className="max-w-5xl mx-auto px-4 py-12 text-center text-[13.5px] font-bold"
+      >
         جاري تحميل الأماكن المحفوظة...
       </div>
     );
@@ -77,23 +82,11 @@ export default function Favorites() {
   if (!user) {
     return (
       <div dir="rtl" className="max-w-4xl mx-auto px-4 py-10">
-        <div
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-            borderRadius: 'var(--radius-lg)',
-          }}
-          className="border p-8 text-center space-y-3"
-        >
-          <p className="text-[16px] font-bold">سجل الدخول لعرض قائمة المفضلة</p>
+        <div className="laq-card p-8 text-center space-y-3">
+          <p className="text-[16px] font-extrabold">سجل الدخول لعرض قائمة المفضلة</p>
           <Link
             to="/auth"
-            style={{
-              backgroundColor: '#FF4D29',
-              color: '#FFFFFF',
-              borderRadius: 'var(--radius-sm)',
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold"
+            className="laq-btn-primary inline-flex items-center gap-1.5 px-5 py-2.5 text-[12.5px] font-bold"
           >
             <span>تسجيل الدخول</span>
           </Link>
@@ -104,148 +97,151 @@ export default function Favorites() {
 
   return (
     <div dir="rtl" className="max-w-5xl mx-auto px-4 py-6 space-y-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-bold flex items-center gap-2">
-            <Heart className="w-5 h-5" strokeWidth={2} />
+          <h1 className="text-[21px] font-black flex items-center gap-2">
+            <Heart className="w-5 h-5" strokeWidth={2.2} fill="#EF4444" color="#EF4444" />
             <span>الأماكن المحفوظة ({favoritePlaces.length})</span>
           </h1>
-          <p style={{ color: 'var(--text-muted)' }} className="text-[12px]">
+          <p style={{ color: 'var(--text-muted)' }} className="text-[12.5px] font-medium">
             الأماكن والخدمات التي قمت بحفظها للوصول السريع
           </p>
         </div>
 
         <Link
           to="/"
-          style={{
-            backgroundColor: '#111111',
-            color: '#D2F865',
-            borderRadius: 'var(--radius-sm)',
-          }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold"
+          className="laq-btn-navy inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-bold"
         >
-          <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} />
+          <ArrowRight className="w-3.5 h-3.5" strokeWidth={2.2} />
           <span>العودة للاستكشاف</span>
         </Link>
       </div>
 
       {errorMsg && (
         <div
-          style={{ backgroundColor: '#FF4D29', color: '#FFFFFF', borderRadius: 'var(--radius-sm)' }}
-          className="p-3 text-[12px] font-semibold"
+          style={{
+            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+            borderColor: 'rgba(239, 68, 68, 0.35)',
+            color: '#DC2626',
+          }}
+          className="p-3.5 rounded-2xl border text-[12px] font-bold"
         >
           {errorMsg}
         </div>
       )}
 
       {favoritePlaces.length === 0 ? (
-        <div
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-            borderRadius: 'var(--radius-lg)',
-          }}
-          className="border p-10 text-center space-y-3"
-        >
-          <p className="text-[15px] font-bold">قائمة المفضلة فارغة حالياً</p>
-          <p style={{ color: 'var(--text-muted)' }} className="text-[12px]">
+        <div className="laq-card p-10 text-center space-y-3">
+          <p className="text-[16px] font-extrabold">قائمة المفضلة فارغة حالياً</p>
+          <p style={{ color: 'var(--text-muted)' }} className="text-[12.5px] font-medium">
             اضغط على أيقونة القلب بجانب أي مكان في الصفحة الرئيسية لحفظه هنا.
           </p>
           <Link
             to="/"
-            style={{
-              backgroundColor: '#FF4D29',
-              color: '#FFFFFF',
-              borderRadius: 'var(--radius-sm)',
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-[12px] font-semibold"
+            className="laq-btn-primary inline-flex items-center gap-1.5 px-5 py-2.5 text-[12.5px] font-bold"
           >
-            <Compass className="w-4 h-4" strokeWidth={2} />
+            <Compass className="w-4 h-4" strokeWidth={2.2} />
             <span>استكشف الأماكن القريبة</span>
           </Link>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {favoritePlaces.map((place) => (
-            <div
-              key={place.id}
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-                borderRadius: 'var(--radius-md)',
-              }}
-              className="border p-4 flex flex-col justify-between gap-3"
-            >
-              <div className="space-y-1.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Link
-                      to={`/places/${place.id}`}
-                      className="text-[15px] font-bold hover:underline"
-                    >
-                      {place.name}
-                    </Link>
-                    {categoriesMap[place.category_id] && (
-                      <span
-                        style={{
-                          backgroundColor: 'var(--bg-canvas)',
-                          borderColor: 'var(--border-subtle)',
-                        }}
-                        className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border"
-                      >
-                        {categoriesMap[place.category_id]}
-                      </span>
-                    )}
-                  </div>
+          {favoritePlaces.map((place) => {
+            const cat = categoriesMap[place.category_id];
+            const catVisual = getCategoryVisual(cat);
+            const CatIcon = catVisual.Icon;
 
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveFavorite(place.id)}
-                    title="إزالة من المفضلة"
-                    style={{
-                      backgroundColor: 'var(--bg-input)',
-                      borderColor: 'var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                    }}
-                    className="p-2 border hover:opacity-80 transition cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
-                  </button>
+            return (
+              <div
+                key={place.id}
+                className="laq-card !rounded-2xl p-4 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span
+                        style={{ backgroundColor: catVisual.bg }}
+                        className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm"
+                      >
+                        <CatIcon className="w-5 h-5" strokeWidth={2.2} />
+                      </span>
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Link
+                            to={`/places/${place.id}`}
+                            className="text-[15px] font-extrabold hover:underline"
+                          >
+                            {place.name}
+                          </Link>
+                          {cat?.name_ar && (
+                            <span
+                              style={{
+                                backgroundColor: catVisual.softBg,
+                                color: catVisual.color,
+                              }}
+                              className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full"
+                            >
+                              {cat.name_ar}
+                            </span>
+                          )}
+                        </div>
+
+                        <p
+                          style={{ color: 'var(--text-muted)' }}
+                          className="text-[12px] font-medium flex items-center gap-1"
+                        >
+                          <MapPin className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+                          <span>{place.address}</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFavorite(place.id)}
+                      title="إزالة من المفضلة"
+                      style={{
+                        backgroundColor: 'var(--bg-surface-muted)',
+                        borderColor: 'var(--border-subtle)',
+                        color: '#EF4444',
+                      }}
+                      className="p-2 rounded-xl border hover:opacity-80 transition cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" strokeWidth={2.2} />
+                    </button>
+                  </div>
                 </div>
 
-                <p
-                  style={{ color: 'var(--text-muted)' }}
-                  className="text-[12px] flex items-center gap-1"
+                <div
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                  className="flex items-center justify-between pt-3 border-t text-[11.5px] font-bold gap-2"
                 >
-                  <MapPin className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-                  <span>{place.address}</span>
-                </p>
-              </div>
+                  <span className="flex items-center gap-1 tabular-nums">
+                    <Star className="w-3.5 h-3.5" fill="#F59E0B" color="#F59E0B" />
+                    {Number(place.avg_rating || 0).toFixed(1)} ({place.reviews_count || 0})
+                  </span>
 
-              <div
-                style={{ borderColor: 'var(--border-subtle)' }}
-                className="flex items-center justify-between pt-2.5 border-t text-[11px] font-semibold"
-              >
-                <span className="flex items-center gap-1 tabular-nums">
-                  <Star className="w-3.5 h-3.5" strokeWidth={2} />
-                  {Number(place.avg_rating || 0).toFixed(1)} ({place.reviews_count || 0})
-                </span>
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      to={`/?routeTo=${place.id}`}
+                      className="laq-btn-primary flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold"
+                    >
+                      <Navigation className="w-3.5 h-3.5" strokeWidth={2.2} />
+                      <span>اتجاهات</span>
+                    </Link>
 
-                <Link
-                  to={`/places/${place.id}`}
-                  style={{
-                    backgroundColor: '#FF4D29',
-                    color: '#FFFFFF',
-                    borderRadius: 'var(--radius-sm)',
-                  }}
-                  className="flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold"
-                >
-                  <Compass className="w-3.5 h-3.5" strokeWidth={2} />
-                  <span>عرض التفاصيل</span>
-                </Link>
+                    <Link
+                      to={`/places/${place.id}`}
+                      className="laq-btn-soft flex items-center gap-1 px-3 py-1.5 text-[11px] font-bold"
+                    >
+                      <Compass className="w-3.5 h-3.5" strokeWidth={2.2} />
+                      <span>التفاصيل</span>
+                    </Link>
+                  </div>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

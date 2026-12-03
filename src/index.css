@@ -1,30 +1,57 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
-
 :root {
-  --bg-canvas: #F4F1EA;
-  --bg-surface: #FAF8F4;
+  --bg-canvas: #EEF5FF;
+  --bg-canvas-gradient: radial-gradient(circle at 12% 0%, rgba(147, 197, 253, 0.42) 0%, rgba(238, 245, 255, 0) 45%),
+    radial-gradient(circle at 88% 8%, rgba(191, 219, 254, 0.48) 0%, rgba(238, 245, 255, 0) 42%),
+    linear-gradient(180deg, #E5F0FF 0%, #F4F8FF 320px, #F7FAFF 100%);
+  --bg-surface: #FFFFFF;
+  --bg-surface-muted: #F2F7FF;
   --bg-input: #FFFFFF;
-  --text-primary: #111111;
-  --text-muted: #625E57;
-  --accent-signal: #FF4D29;
-  --accent-signal-hover: #E33D1B;
-  --accent-live: #D2F865;
-  --border-subtle: rgba(17, 17, 17, 0.12);
+  --text-primary: #0A2558;
+  --text-muted: #526C96;
+  --brand-navy: #0B3B8C;
+  --brand-navy-deep: #07265E;
+  --brand-blue: #1A75FF;
+  --brand-blue-hover: #0E60DE;
+  --brand-sky: #E3EFFF;
+  --brand-sky-strong: #CBE1FF;
+  --accent-signal: #1A75FF;
+  --accent-signal-hover: #0E60DE;
+  --accent-live: #1A75FF;
+  --accent-star: #F59E0B;
+  --accent-success: #10B981;
+  --accent-danger: #EF4444;
+  --border-subtle: rgba(11, 59, 140, 0.12);
+  --border-strong: rgba(26, 117, 255, 0.28);
+  --shadow-card: 0 10px 30px -10px rgba(11, 59, 140, 0.1), 0 2px 10px -2px rgba(26, 117, 255, 0.06);
+  --shadow-button: 0 6px 18px -4px rgba(26, 117, 255, 0.42);
   --radius-lg: 24px;
-  --radius-md: 16px;
+  --radius-md: 18px;
   --radius-sm: 12px;
   --radius-pill: 9999px;
 }
 
 .dark {
-  --bg-canvas: #0E0E0E;
-  --bg-surface: #171717;
-  --bg-input: #191919;
-  --text-primary: #F4F1EA;
-  --text-muted: #9A958C;
-  --border-subtle: #262626;
+  --bg-canvas: #071226;
+  --bg-canvas-gradient: radial-gradient(circle at 15% 0%, rgba(26, 117, 255, 0.16) 0%, rgba(7, 18, 38, 0) 48%),
+    linear-gradient(180deg, #091834 0%, #071226 320px, #061022 100%);
+  --bg-surface: #0D1E3D;
+  --bg-surface-muted: #12274D;
+  --bg-input: #0A1730;
+  --text-primary: #EFF6FF;
+  --text-muted: #93B0DC;
+  --brand-navy: #60A5FA;
+  --brand-navy-deep: #050E1F;
+  --brand-blue: #2F84FF;
+  --brand-blue-hover: #4B96FF;
+  --brand-sky: rgba(47, 132, 255, 0.18);
+  --brand-sky-strong: rgba(47, 132, 255, 0.28);
+  --border-subtle: rgba(147, 197, 253, 0.16);
+  --border-strong: rgba(96, 165, 250, 0.36);
+  --shadow-card: 0 12px 32px -10px rgba(0, 0, 0, 0.45);
+  --shadow-button: 0 6px 18px -4px rgba(47, 132, 255, 0.35);
 }
 
 *,
@@ -37,25 +64,111 @@ html,
 body {
   margin: 0;
   padding: 0;
-  font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+  font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
   background-color: var(--bg-canvas);
+  background-image: var(--bg-canvas-gradient);
+  background-attachment: fixed;
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: 'Cairo', system-ui, sans-serif;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+/* بطاقات وأزرار هوية لاقيها */
+.laq-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.laq-card-soft {
+  background-color: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.laq-btn-primary {
+  background: linear-gradient(135deg, #2185FF 0%, #0D5BE1 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-button);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.laq-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.laq-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.laq-btn-navy {
+  background: linear-gradient(135deg, #0E429E 0%, #082C6C 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-sm);
+  transition: transform 0.15s ease, filter 0.2s ease;
+}
+
+.laq-btn-navy:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.laq-btn-soft {
+  background-color: var(--brand-sky);
+  color: var(--brand-navy);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.laq-btn-soft:hover:not(:disabled) {
+  background-color: var(--brand-sky-strong);
+}
+
+.laq-input {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.laq-input:focus {
+  outline: none;
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgba(26, 117, 255, 0.16);
+}
+
 /* تظبيط خريطة Leaflet لتنسجم مع الهوية */
 .leaflet-container {
-  font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
-  background-color: #EAE5DA;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 400px;
+  font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+  background-color: #E3EEFF;
   z-index: 1;
 }
 
 .dark .leaflet-container {
-  background-color: #141514;
+  background-color: #0B1933;
+}
+
+.leaflet-tile-pane {
+  opacity: 1 !important;
 }
 
 .leaflet-popup-content-wrapper {
@@ -63,12 +176,41 @@ body {
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: 0 8px 20px rgba(17, 17, 17, 0.12);
+  box-shadow: var(--shadow-card);
 }
 
 .leaflet-popup-tip {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
+}
+
+@keyframes laqPulseRing {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(26, 117, 255, 0.45), 0 3px 10px rgba(11, 59, 140, 0.4);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 12px rgba(26, 117, 255, 0), 0 3px 10px rgba(11, 59, 140, 0.4);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(26, 117, 255, 0), 0 3px 10px rgba(11, 59, 140, 0.4);
+  }
+}
+
+.laq-user-pulse {
+  animation: laqPulseRing 2.2s infinite;
+}
+
+.la2eeha-place-pin {
+  background: transparent;
+  border: none;
+}
+
+.la2eeha-user-pin {
+  background: transparent;
+  border: none;
 }
 
 /* Scrollbar خفيف ومتناسق */
@@ -82,21 +224,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(17, 17, 17, 0.18);
+  background: rgba(11, 59, 140, 0.2);
   border-radius: 9999px;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(244, 241, 234, 0.2);
-}
-.leaflet-container {
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 400px;
-  font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
-  background-color: #EAE5DA;
-}
-
-.leaflet-tile-pane {
-  opacity: 1 !important;
+  background: rgba(147, 197, 253, 0.24);
 }

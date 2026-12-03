@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Popup, Circle, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { Crosshair, Star } from 'lucide-react';
-import { formatDistance } from './geoUtils';
+import { distributePlacesForMap, formatDistance } from './geoUtils';
 import { getCategoryVisual } from './categoryMeta';
 
 delete L.Icon.Default.prototype._getIconUrl;
@@ -191,6 +191,12 @@ export default function MapSection({
   // إظهار أيقونة الفئة على الخريطة عند اختيار "الكل"
   const showCategoryIcons = !selectedCategory;
 
+  // توزيع العلامات جغرافياً عبر كامل النطاق عند كثرتها لتغطي القاهرة والجيزة بدون تكدس
+  const mapPlaces = useMemo(
+    () => distributePlacesForMap(places, 350, selectedPlaceId),
+    [places, selectedPlaceId]
+  );
+
   return (
     <section
       className={`laq-card flex-1 w-full overflow-hidden h-[460px] min-h-[420px] lg:h-[680px] relative z-10 ${
@@ -315,7 +321,7 @@ export default function MapSection({
           </>
         )}
 
-        {places.map((place) => {
+        {mapPlaces.map((place) => {
           const formattedDist = formatDistance(place.distance_m);
           const category = categoryObjMap[place.category_id];
           const catVisual = getCategoryVisual(category);

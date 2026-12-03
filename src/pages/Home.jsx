@@ -6,7 +6,11 @@ import { useAuth } from '../context/AuthContext';
 import SearchFilterBar from '../components/home/SearchFilterBar';
 import PlacesList from '../components/home/PlacesList';
 import MapSection from '../components/home/MapSection';
-import { calcDistanceMeters, normalizePlaceDistance } from '../components/home/geoUtils';
+import {
+  calcDistanceMeters,
+  getBoundingBox,
+  normalizePlaceDistance,
+} from '../components/home/geoUtils';
 
 export default function Home() {
   const { user } = useAuth();
@@ -102,30 +106,49 @@ export default function Home() {
     setErrorMsg('');
 
     try {
-      const { data: rpcData, error: rpcError } = await supabase.rpc('get_nearby_places', {
-        user_lat: coords.lat,
-        user_lng: coords.lng,
-        radius_m: Number(radiusM),
-        filter_category: selectedCategory || null,
-        search_text: searchQuery.trim() || null,
-      });
+      const box = getBoundingBox(coords.lat, coords.lng, Number(radiusM));
+      const pageSize = 1000;
+      const maxPages = 4;
+      const collected = [];
 
-      if (!rpcError && Array.isArray(rpcData)) {
-        setPlaces(rpcData.map((p) => ({ ...p, distance_m: normalizePlaceDistance(p, coords) })));
-        return;
+      for (let page = 0; page < maxPages; page += 1) {
+        const from = page * pageSize;
+        const to = from + pageSize - 1;
+
+        let query = supabase
+          .from('places')
+          .select('*')
+          .eq('status', 'approved')
+          .gte('latitude', box.minLat)
+          .lte('latitude', box.maxLat)
+          .gte('longitude', box.minLng)
+          .lte('longitude', box.maxLng)
+          .range(from, to);
+
+        if (selectedCategory) {
+          query = query.eq('category_id', selectedCategory);
+        }
+
+        const { data: batch, error: batchError } = await query;
+        if (batchError) throw batchError;
+
+        if (Array.isArray(batch) && batch.length > 0) {
+          collected.push(...batch);
+        }
+        if (!batch || batch.length < pageSize) {
+          break;
+        }
       }
 
-      let query = supabase.from('places').select('*').eq('status', 'approved');
-      if (selectedCategory) query = query.eq('category_id', selectedCategory);
-
-      const { data: rawPlaces, error: directError } = await query;
-      if (directError) throw directError;
-
       const term = searchQuery.trim().toLowerCase();
-      const filtered = (rawPlaces || [])
+      const filtered = collected
         .filter((p) => {
           if (!term) return true;
-          return p.name?.toLowerCase().includes(term) || p.address?.toLowerCase().includes(term);
+          return (
+            p.name?.toLowerCase().includes(term) ||
+            p.address?.toLowerCase().includes(term) ||
+            p.description?.toLowerCase().includes(term)
+          );
         })
         .map((p) => ({
           ...p,
@@ -135,8 +158,22 @@ export default function Home() {
         .sort((a, b) => a.distance_m - b.distance_m);
 
       setPlaces(filtered);
-    } catch (err) {
-      setErrorMsg(err.message || 'تعذر تحميل الأماكن');
+    } catch (directErr) {
+      try {
+        const { data: rpcData, error: rpcError } = await supabase.rpc('get_nearby_places', {
+          user_lat: coords.lat,
+          user_lng: coords.lng,
+          radius_m: Number(radiusM),
+          filter_category: selectedCategory || null,
+          search_text: searchQuery.trim() || null,
+        });
+        if (rpcError) throw rpcError;
+        setPlaces(
+          (rpcData || []).map((p) => ({ ...p, distance_m: normalizePlaceDistance(p, coords) }))
+        );
+      } catch (rpcErr) {
+        setErrorMsg(rpcErr.message || directErr.message || 'تعذر تحميل الأماكن');
+      }
     } finally {
       setLoadingPlaces(false);
     }

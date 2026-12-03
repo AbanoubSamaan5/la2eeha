@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, MapPin, Heart, Phone, Clock, Compass, Navigation } from 'lucide-react';
 import { formatDistance, priceLabel } from './geoUtils';
 import { getCategoryVisual } from './categoryMeta';
+
+const PAGE_SIZE = 80;
 
 export default function PlacesList({
   places,
@@ -14,6 +17,7 @@ export default function PlacesList({
   onSelectPlace,
   onDrawRoute,
 }) {
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const categoryObjMap = Object.fromEntries((categories || []).map((c) => [c.id, c]));
 
   if (loading) {
@@ -38,9 +42,12 @@ export default function PlacesList({
     );
   }
 
+  const visiblePlaces = places.slice(0, visibleCount);
+  const hasMore = places.length > visibleCount;
+
   return (
     <div className="space-y-3 max-h-[560px] overflow-y-auto pl-1">
-      {places.map((place) => {
+      {visiblePlaces.map((place) => {
         const isFav = favorites.has(place.id);
         const isSelected = selectedPlaceId === place.id;
         const formattedDist = formatDistance(place.distance_m);
@@ -207,6 +214,16 @@ export default function PlacesList({
           </div>
         );
       })}
+
+      {hasMore && (
+        <button
+          type="button"
+          onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+          className="laq-btn-soft w-full py-2.5 text-[12px] font-extrabold cursor-pointer"
+        >
+          عرض المزيد ({places.length - visibleCount} مكان إضافي)
+        </button>
+      )}
     </div>
   );
 }

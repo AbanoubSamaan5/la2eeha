@@ -39,3 +39,82 @@ export function normalizePlaceDistance(place, userCoords) {
   }
   return 0;
 }
+
+/**
+ * حساب مربع الإحداثيات (Bounding Box) لنصف قطر محدد بالمتر.
+ */
+export function getBoundingBox(lat, lng, radiusM) {
+  const latDelta = radiusM / 111320;
+  const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+  const lngDelta = radiusM / (111320 * cosLat);
+  return {
+    minLat: lat - latDelta,
+    maxLat: lat + latDelta,
+    minLng: lng - lngDelta,
+    maxLng: lng + lngDelta,
+  };
+}
+
+/**
+ * توزيع الأماكن جغرافياً على الخريطة عند كثرتها حتى لا تتكدس في منطقة واحدة فقط.
+ */
+export function distributePlacesForMap(places, maxMarkers = 350, selectedPlaceId = null) {
+  if (!Array.isArray(places) || places.length <= maxMarkers) return places || [];
+
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+
+  for (const p of places) {
+    if (p.latitude < minLat) minLat = p.latitude;
+    if (p.latitude > maxLat) maxLat = p.latitude;
+    if (p.longitude < minLng) minLng = p.longitude;
+    if (p.longitude > maxLng) maxLng = p.longitude;
+  }
+
+  const gridSize = 14;
+  const latSpan = Math.max(0.0001, maxLat - minLat);
+  const lngSpan = Math.max(0.0001, maxLng - minLng);
+  const buckets = new Map();
+
+  for (const p of places) {
+    const row = Math.min(gridSize - 1, Math.floor(((p.latitude - minLat) / latSpan) * gridSize));
+    const col = Math.min(gridSize - 1, Math.floor(((p.longitude - minLng) / lngSpan) * gridSize));
+    const key = `${row}_${col}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(p);
+  }
+
+  const result = [];
+  const seenIds = new Set();
+
+  if (selectedPlaceId) {
+    const selected = places.find((p) => p.id === selectedPlaceId);
+    if (selected) {
+      result.push(selected);
+      seenIds.add(selected.id);
+    }
+  }
+
+  const bucketLists = Array.from(buckets.values());
+  let round = 0;
+  while (result.length < maxMarkers) {
+    let addedInRound = false;
+    for (const list of bucketLists) {
+      if (round < list.length) {
+        const item = list[round];
+        if (!seenIds.has(item.id)) {
+          result.push(item);
+          seenIds.add(item.id);
+          if (result.length >= maxMarkers) break;
+        }
+        addedInRound = true;
+      }
+    }
+    if (!addedInRound) break;
+    round += 1;
+  }
+
+  return result;
+}

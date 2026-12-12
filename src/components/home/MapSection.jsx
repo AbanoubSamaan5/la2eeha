@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Link } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, Popup, Circle, Polyline, useMap } from 'react-leaflet';
@@ -6,6 +6,7 @@ import L from 'leaflet';
 import { Crosshair, Star } from 'lucide-react';
 import { distributePlacesForMap, formatDistance } from './geoUtils';
 import { getCategoryVisual } from './categoryMeta';
+import LiveNavigationOverlay from './LiveNavigationOverlay';
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -126,14 +127,136 @@ function RecenterMap({ center, radiusM, hasRoute }) {
   return null;
 }
 
-function FitRouteBounds({ routeCoords }) {
+function FitRouteBounds({ routeCoords, isNavigating }) {
   const map = useMap();
   useEffect(() => {
-    if (Array.isArray(routeCoords) && routeCoords.length > 1) {
+    if (!isNavigating && Array.isArray(routeCoords) && routeCoords.length > 1) {
       map.fitBounds(routeCoords, { padding: [55, 55], animate: true });
     }
-  }, [routeCoords, map]);
+  }, [routeCoords, isNavigating, map]);
   return null;
+}
+
+function NavCameraController({ coords, isNavigating, isAutoFollow, onUserDrag }) {
+  const map = useMap();
+  const prevNavRef = useRef(false);
+
+  useEffect(() => {
+    if (isNavigating && !prevNavRef.current && coords?.lat && coords?.lng) {
+      map.setView([coords.lat, coords.lng], 17, { animate: true });
+    }
+    prevNavRef.current = isNavigating;
+  }, [isNavigating, coords?.lat, coords?.lng, map]);
+
+  useEffect(() => {
+    if (!isNavigating) return;
+    const handleDragStart = () => onUserDrag();
+    map.on('dragstart', handleDragStart);
+    return () => {
+      map.off('dragstart', handleDragStart);
+    };
+  }, [isNavigating, map, onUserDrag]);
+
+  useEffect(() => {
+    if (isNavigating && isAutoFollow && coords?.lat && coords?.lng) {
+      map.panTo([coords.lat, coords.lng], { animate: true, duration: 0.35 });
+    }
+  }, [isNavigating, isAutoFollow, coords?.lat, coords?.lng, map]);
+
+  return null;
+}
+
+function NavUserMarker({ coords, heading }) {
+  const [displayPos, setDisplayPos] = useState([coords.lat, coords.lng]);
+  const animRef = useRef(null);
+  const currentPosRef = useRef([coords.lat, coords.lng]);
+
+  useEffect(() => {
+    const startPos = currentPosRef.current;
+    const endPos = [coords.lat, coords.lng];
+    if (startPos[0] === endPos[0] && startPos[1] === endPos[1]) return;
+
+    const duration = 350;
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / duration);
+      const ease = 1 - (1 - t) * (1 - t);
+      const lat = startPos[0] + (endPos[0] - startPos[0]) * ease;
+      const lng = startPos[1] + (endPos[1] - startPos[1]) * ease;
+      currentPosRef.current = [lat, lng];
+      setDisplayPos([lat, lng]);
+      if (t < 1) {
+        animRef.current = requestAnimationFrame(step);
+      }
+    };
+
+    if (animRef.current) cancelAnimationFrame(animRef.current);
+    animRef.current = requestAnimationFrame(step);
+
+    return () => {
+      if (animRef.current) cancelAnimationFrame(animRef.current);
+    };
+  }, [coords.lat, coords.lng]);
+
+  const navIcon = useMemo(() => {
+    const rot = typeof heading === 'number' && !Number.isNaN(heading) ? heading : 0;
+    return L.divIcon({
+      className: 'la2eeha-nav-arrow-pin',
+      iconSize: [44, 44],
+      iconAnchor: [22, 22],
+      html: `
+        <div style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center;">
+          <div style="position:absolute;inset:2px;border-radius:9999px;background:rgba(255,77,41,0.22);animation:ping 1.8s cubic-bezier(0,0,0.2,1) infinite;"></div>
+          <div style="position:relative;width:34px;height:34px;border-radius:9999px;background:#FFFFFF;border:3px solid #FF4D29;box-shadow:0 4px 14px rgba(255,77,41,0.45);display:flex;align-items:center;justify-content:center;transform:rotate(${rot}deg);transition:transform 0.25s linear;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="#FF4D29" stroke="#FF4D29" stroke-width="1.5" stroke-linejoin="round">
+              <polygon points="12 2 20 20 12 16 4 20 12 2" />
+            </svg>
+          </div>
+        </div>
+      `,
+    });
+  }, [heading]);
+
+  return (
+    <Marker position={displayPos} icon={navIcon} zIndexOffset={1000}>
+      <Popup>موقعك الحالي</Popup>
+    </Marker>
+  );
+}
+
+function RouteArrows({ routeCoords }) {
+  const arrows = useMemo(() => {
+    if (!Array.isArray(routeCoords) || routeCoords.length < 2) return [];
+    const total = routeCoords.length;
+    const step = Math.max(1, Math.floor(total / 8));
+    const result = [];
+    for (let i = step; i < total - 1; i += step) {
+      const [lat1, lng1] = routeCoords[i];
+      const [lat2, lng2] = routeCoords[i + 1];
+      const angle = (Math.atan2(lng2 - lng1, lat2 - lat1) * 180) / Math.PI;
+      result.push({
+        key: `${i}-${lat1}-${lng1}`,
+        pos: [lat1, lng1],
+        icon: L.divIcon({
+          className: 'laq-route-arrow',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9],
+          html: `<div style="transform: rotate(${angle}deg); width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#0D5BE1" stroke-width="2.5" stroke-linejoin="round">
+              <polygon points="12 2 20 20 12 16 4 20 12 2"/>
+            </svg>
+          </div>`,
+        }),
+      });
+    }
+    return result;
+  }, [routeCoords]);
+
+  return arrows.map((a) => (
+    <Marker key={a.key} position={a.pos} icon={a.icon} interactive={false} />
+  ));
 }
 
 function RecenterButton({ center, radiusM, onRecenterLocation }) {
@@ -182,7 +305,19 @@ export default function MapSection({
   onChangeRouteMode,
   onDrawRoute,
   onClearRoute,
+  isNavigating,
+  userHeading,
+  navStatus,
+  onStartLiveNav,
+  onStopLiveNav,
 }) {
+  const [isAutoFollow, setIsAutoFollow] = useState(true);
+
+  useEffect(() => {
+    if (isNavigating) {
+      setIsAutoFollow(true);
+    }
+  }, [isNavigating]);
   const categoryObjMap = useMemo(
     () => Object.fromEntries((categories || []).map((c) => [c.id, c])),
     [categories]
@@ -215,7 +350,7 @@ export default function MapSection({
         </div>
       )}
 
-      {routeInfo && (
+      {routeInfo && !isNavigating && (
         <div
           dir="rtl"
           style={{
@@ -261,6 +396,18 @@ export default function MapSection({
 
             <button
               type="button"
+              onClick={isNavigating ? onStopLiveNav : onStartLiveNav}
+              style={{
+                backgroundColor: isNavigating ? '#FF4D29' : '#10B981',
+                color: '#FFFFFF',
+              }}
+              className="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer flex items-center gap-1"
+            >
+              <span>{isNavigating ? 'إيقاف الملاحة' : 'ملاحة حية'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onClearRoute}
               style={{ backgroundColor: '#EF4444', color: '#FFFFFF' }}
               className="px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer"
@@ -277,16 +424,26 @@ export default function MapSection({
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         <AutoResizeMap hiddenOnMobile={hiddenOnMobile} />
-        <RecenterMap center={coords} radiusM={radiusM} hasRoute={routeCoords.length > 1} />
+        <RecenterMap center={coords} radiusM={radiusM} hasRoute={routeCoords.length > 1 || isNavigating} />
+        <NavCameraController
+          coords={coords}
+          isNavigating={isNavigating}
+          isAutoFollow={isAutoFollow}
+          onUserDrag={() => setIsAutoFollow(false)}
+        />
         <RecenterButton
           center={coords}
           radiusM={radiusM}
           onRecenterLocation={onRecenterLocation}
         />
 
-        <Marker position={[coords.lat, coords.lng]} icon={userIcon} zIndexOffset={900}>
-          <Popup>موقعك الحالي</Popup>
-        </Marker>
+        {isNavigating ? (
+          <NavUserMarker coords={coords} heading={userHeading} />
+        ) : (
+          <Marker position={[coords.lat, coords.lng]} icon={userIcon} zIndexOffset={900}>
+            <Popup>موقعك الحالي</Popup>
+          </Marker>
+        )}
 
         <Circle
           center={[coords.lat, coords.lng]}
@@ -301,7 +458,7 @@ export default function MapSection({
 
         {routeCoords.length > 1 && (
           <>
-            <FitRouteBounds routeCoords={routeCoords} />
+            <FitRouteBounds routeCoords={routeCoords} isNavigating={isNavigating} />
             <Polyline
               positions={routeCoords}
               pathOptions={{
@@ -318,6 +475,7 @@ export default function MapSection({
                 opacity: 0.96,
               }}
             />
+            <RouteArrows routeCoords={routeCoords} />
           </>
         )}
 
@@ -394,6 +552,15 @@ export default function MapSection({
           );
         })}
       </MapContainer>
+
+      <LiveNavigationOverlay
+        isNavigating={isNavigating}
+        navStatus={navStatus}
+        routeInfo={routeInfo}
+        isAutoFollow={isAutoFollow}
+        onRecenter={() => setIsAutoFollow(true)}
+        onStopLiveNav={onStopLiveNav}
+      />
     </section>
   );
 }

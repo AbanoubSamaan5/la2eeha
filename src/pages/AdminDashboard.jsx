@@ -12,9 +12,11 @@ import {
   MapPin,
   Save,
   Eye,
+  Megaphone,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import PlatformAdsManager from '../components/admin/PlatformAdsManager';
 import {
   CATEGORY_ICON_OPTIONS,
   CATEGORY_COLOR_OPTIONS,
@@ -562,6 +564,23 @@ export default function AdminDashboard() {
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('ads')}
+            style={
+              activeTab === 'ads'
+                ? {
+                    background: 'linear-gradient(135deg, #FF4D29 0%, #D93817 100%)',
+                    color: '#FFFFFF',
+                  }
+                : { color: 'var(--text-muted)' }
+            }
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-bold transition cursor-pointer"
+          >
+            <Megaphone className="w-4 h-4" strokeWidth={2.2} />
+            <span>إعلانات المنصة</span>
+          </button>
         </div>
       </div>
 
@@ -597,7 +616,9 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {activeTab === 'categories' ? (
+      {activeTab === 'ads' ? (
+        <PlatformAdsManager categories={categories} />
+      ) : activeTab === 'categories' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* نموذج إضافة تصنيف جديد */}
           <section className="laq-card lg:col-span-5 p-5 sm:p-6 space-y-4">

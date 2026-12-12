@@ -10,8 +10,13 @@ import {
   ArrowRight,
   Send,
   ExternalLink,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Images,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { recordPlaceInterest } from '../hooks/useAdTargeting';
 import { useAuth } from '../context/AuthContext';
 import { getCategoryVisual } from '../components/home/categoryMeta';
 
@@ -41,6 +46,9 @@ export default function PlaceDetails() {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [savingReplyId, setSavingReplyId] = useState(null);
 
   const loadPlaceData = useCallback(async () => {
     if (!id) return;
@@ -56,6 +64,7 @@ export default function PlaceDetails() {
 
       if (placeError) throw placeError;
       setPlace(placeData);
+      recordPlaceInterest(placeData);
 
       if (placeData?.category_id) {
         const { data: catData } = await supabase
@@ -68,7 +77,7 @@ export default function PlaceDetails() {
 
       const { data: reviewsData } = await supabase
         .from('reviews')
-        .select('id, user_id, rating, comment, created_at, profiles(full_name)')
+        .select('id, user_id, rating, comment, owner_reply, owner_replied_at, created_at, profiles(full_name)')
         .eq('place_id', id)
         .order('created_at', { ascending: false });
 
@@ -306,6 +315,36 @@ export default function PlaceDetails() {
           </div>
         </div>
 
+        {/* معرض الصور التفاعلي */}
+        {Array.isArray(place.images) && place.images.length > 0 && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[12.5px] font-extrabold flex items-center gap-1.5">
+                <Images className="w-4 h-4" style={{ color: 'var(--brand-blue)' }} />
+                <span>معرض الصور ({place.images.length})</span>
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {place.images.map((imgUrl, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setLightboxIndex(idx)}
+                  className={`relative rounded-2xl overflow-hidden border border-black/10 group cursor-pointer ${
+                    idx === 0 ? 'col-span-2 row-span-2 aspect-[16/10] sm:aspect-auto sm:h-full' : 'aspect-[4/3]'
+                  }`}
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`${place.name} - صورة ${idx + 1}`}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {place.description && (
           <p className="text-[13.5px] leading-relaxed font-medium">{place.description}</p>
         )}
@@ -431,23 +470,145 @@ export default function PlaceDetails() {
           </p>
         ) : (
           <div className="space-y-3">
-            {reviews.map((rev) => (
-              <div key={rev.id} className="laq-card-soft p-4 space-y-1.5">
-                <div className="flex items-center justify-between text-[12.5px]">
-                  <span className="font-extrabold">
-                    {rev.profiles?.full_name || 'مستخدم'}
-                  </span>
-                  <span className="flex items-center gap-1 font-extrabold tabular-nums">
-                    <Star className="w-3.5 h-3.5" fill="#F59E0B" color="#F59E0B" />
-                    {rev.rating} / 5
-                  </span>
+            {reviews.map((rev) => {
+              const isOwner = user?.id === place.owner_id;
+              const draft = replyDrafts[rev.id] ?? rev.owner_reply ?? '';
+              return (
+                <div key={rev.id} className="laq-card-soft p-4 space-y-2">
+                  <div className="flex items-center justify-between text-[12.5px]">
+                    <span className="font-extrabold">
+                      {rev.profiles?.full_name || 'مستخدم'}
+                    </span>
+                    <span className="flex items-center gap-1 font-extrabold tabular-nums">
+                      <Star className="w-3.5 h-3.5" fill="#F59E0B" color="#F59E0B" />
+                      {rev.rating} / 5
+                    </span>
+                  </div>
+                  {rev.comment && <p className="text-[12.5px] font-medium">{rev.comment}</p>}
+
+                  {rev.owner_reply && (
+                    <div
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                      className="p-3 rounded-xl border text-[12px] space-y-1"
+                    >
+                      <span
+                        style={{ color: 'var(--brand-blue)' }}
+                        className="font-extrabold text-[11px] block"
+                      >
+                        رد صاحب المكان:
+                      </span>
+                      <p className="font-medium">{rev.owner_reply}</p>
+                    </div>
+                  )}
+
+                  {isOwner && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const text = (replyDrafts[rev.id] ?? '').trim();
+                        if (!text) return;
+                        setSavingReplyId(rev.id);
+                        try {
+                          const { error } = await supabase
+                            .from('reviews')
+                            .update({
+                              owner_reply: text,
+                              owner_replied_at: new Date().toISOString(),
+                            })
+                            .eq('id', rev.id);
+                          if (error) throw error;
+                          await loadPlaceData();
+                        } finally {
+                          setSavingReplyId(null);
+                        }
+                      }}
+                      className="flex items-center gap-2 pt-1"
+                    >
+                      <input
+                        type="text"
+                        value={draft}
+                        onChange={(e) =>
+                          setReplyDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))
+                        }
+                        placeholder={rev.owner_reply ? 'تعديل الرد...' : 'اكتب رداً على هذا التقييم...'}
+                        className="laq-input flex-1 px-3 py-1.5 text-[12px]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingReplyId === rev.id}
+                        className="laq-btn-primary px-3 py-1.5 text-[11.5px] font-bold cursor-pointer shrink-0"
+                      >
+                        {savingReplyId === rev.id ? 'جاري الحفظ...' : 'رد'}
+                      </button>
+                    </form>
+                  )}
                 </div>
-                {rev.comment && <p className="text-[12.5px] font-medium">{rev.comment}</p>}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
+
+      {/* Lightbox لمعرض الصور */}
+      {lightboxIndex !== null && Array.isArray(place.images) && place.images[lightboxIndex] && (
+        <div
+          className="fixed inset-0 z-[2000] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLightboxIndex(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(null)}
+            className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 cursor-pointer"
+            title="إغلاق"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {place.images.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((prev) => (prev - 1 + place.images.length) % place.images.length);
+                }}
+                className="absolute right-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 cursor-pointer"
+                title="السابق"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((prev) => (prev + 1) % place.images.length);
+                }}
+                className="absolute left-16 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 cursor-pointer"
+                title="التالي"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+            </>
+          )}
+
+          <div
+            className="max-w-4xl max-h-[85vh] flex flex-col items-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={place.images[lightboxIndex]}
+              alt={`${place.name} - صورة ${lightboxIndex + 1}`}
+              className="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            />
+            <span className="text-white/80 text-[12px] font-bold tabular-nums">
+              {lightboxIndex + 1} / {place.images.length}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

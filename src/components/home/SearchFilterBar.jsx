@@ -1,4 +1,5 @@
-import { Search, Navigation, X } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Search, Navigation, X, MapPin } from 'lucide-react';
 import { RADIUS_OPTIONS_M, formatRadiusChip } from './geoUtils';
 import { ALL_CATEGORY_STYLE, getCategoryVisual } from './categoryMeta';
 
@@ -13,8 +14,30 @@ export default function SearchFilterBar({
   categories,
   selectedCategory,
   onCategoryChange,
+  places = [],
+  onSelectPlace,
 }) {
   const AllIcon = ALL_CATEGORY_STYLE.Icon;
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const suggestions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return { cats: [], items: [] };
+    const cats = (categories || [])
+      .filter((c) => c.name_ar?.toLowerCase().includes(q))
+      .slice(0, 3);
+    const items = (places || [])
+      .filter(
+        (p) =>
+          p.name?.toLowerCase().includes(q) ||
+          p.description?.toLowerCase().includes(q) ||
+          p.address?.toLowerCase().includes(q)
+      )
+      .slice(0, 5);
+    return { cats, items };
+  }, [searchQuery, categories, places]);
+
+  const hasSuggestions = suggestions.cats.length > 0 || suggestions.items.length > 0;
 
   return (
     <div className="laq-card p-4 space-y-3.5">
@@ -28,20 +51,96 @@ export default function SearchFilterBar({
         <input
           type="text"
           value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
+          onChange={(e) => {
+            onSearchChange(e.target.value);
+            setShowSuggestions(true);
+          }}
+          onFocus={() => setShowSuggestions(true)}
+          onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
           placeholder="ابحث عن مطعم، مستشفى، صيدلية أو شارع..."
           className="laq-input w-full pr-10 pl-9 py-2.5 !rounded-full text-[13.5px] font-medium"
         />
         {searchQuery && (
           <button
             type="button"
-            onClick={() => onSearchChange('')}
+            onClick={() => {
+              onSearchChange('');
+              setShowSuggestions(false);
+            }}
             aria-label="مسح البحث"
             style={{ color: 'var(--text-muted)' }}
             className="absolute left-3 top-3 p-0.5 rounded-full hover:opacity-75 cursor-pointer"
           >
             <X className="w-4 h-4" strokeWidth={2.2} />
           </button>
+        )}
+
+        {/* قائمة الاقتراحات السريعة (Autocomplete) */}
+        {showSuggestions && searchQuery.trim() && hasSuggestions && (
+          <div
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: 'var(--shadow-card)',
+            }}
+            className="absolute left-0 right-0 top-full mt-1.5 rounded-2xl border z-50 overflow-hidden divide-y divide-black/5"
+          >
+            {suggestions.cats.map((cat) => {
+              const vis = getCategoryVisual(cat);
+              const CatIcon = vis.Icon;
+              return (
+                <button
+                  key={`cat-${cat.id}`}
+                  type="button"
+                  onMouseDown={() => {
+                    onCategoryChange(cat.id);
+                    onSearchChange('');
+                    setShowSuggestions(false);
+                  }}
+                  className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-right hover:bg-black/5 transition cursor-pointer"
+                >
+                  <span
+                    style={{ backgroundColor: vis.softBg, color: vis.color }}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                  >
+                    <CatIcon className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[12.5px] font-extrabold truncate">{cat.name_ar}</p>
+                    <p style={{ color: 'var(--text-muted)' }} className="text-[10.5px]">
+                      تصنيف
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+
+            {suggestions.items.map((place) => (
+              <button
+                key={`place-${place.id}`}
+                type="button"
+                onMouseDown={() => {
+                  onSearchChange(place.name);
+                  onSelectPlace?.(place.id);
+                  setShowSuggestions(false);
+                }}
+                className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-right hover:bg-black/5 transition cursor-pointer"
+              >
+                <span
+                  style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--brand-blue)' }}
+                  className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                >
+                  <MapPin className="w-4 h-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12.5px] font-extrabold truncate">{place.name}</p>
+                  <p style={{ color: 'var(--text-muted)' }} className="text-[11px] truncate">
+                    {place.address}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
         )}
       </div>
 

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, Fragment } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, MapPin, Heart, Phone, Clock, Compass, Navigation } from 'lucide-react';
+import { Star, MapPin, Heart, Phone, Clock, Compass, Navigation, ExternalLink } from 'lucide-react';
 import { formatDistance, priceLabel } from './geoUtils';
 import { getCategoryVisual } from './categoryMeta';
 
@@ -16,6 +16,7 @@ export default function PlacesList({
   selectedPlaceId,
   onSelectPlace,
   onDrawRoute,
+  squareAds = [],
 }) {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const categoryObjMap = Object.fromEntries((categories || []).map((c) => [c.id, c]));
@@ -47,17 +48,21 @@ export default function PlacesList({
 
   return (
     <div className="space-y-3 max-h-[560px] overflow-y-auto pl-1">
-      {visiblePlaces.map((place) => {
+      {visiblePlaces.map((place, idx) => {
         const isFav = favorites.has(place.id);
         const isSelected = selectedPlaceId === place.id;
         const formattedDist = formatDistance(place.distance_m);
         const category = categoryObjMap[place.category_id];
         const catVisual = getCategoryVisual(category);
         const CatIcon = catVisual.Icon;
+        const squareAd =
+          squareAds.length > 0 && (idx + 1) % 4 === 0
+            ? squareAds[Math.floor((idx + 1) / 4 - 1) % squareAds.length]
+            : null;
 
         return (
+          <Fragment key={place.id}>
           <div
-            key={place.id}
             onMouseEnter={() => onSelectPlace(place.id)}
             style={{
               backgroundColor: 'var(--bg-surface)',
@@ -70,12 +75,20 @@ export default function PlacesList({
           >
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex items-start gap-3 min-w-0">
-                <span
-                  style={{ backgroundColor: catVisual.bg }}
-                  className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5"
-                >
-                  <CatIcon className="w-5 h-5" strokeWidth={2.2} />
-                </span>
+                {place.images?.[0] ? (
+                  <img
+                    src={place.images[0]}
+                    alt={place.name}
+                    className="w-12 h-12 rounded-xl object-cover shrink-0 shadow-sm mt-0.5 border border-black/10"
+                  />
+                ) : (
+                  <span
+                    style={{ backgroundColor: catVisual.bg }}
+                    className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5"
+                  >
+                    <CatIcon className="w-5 h-5" strokeWidth={2.2} />
+                  </span>
+                )}
 
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -212,6 +225,73 @@ export default function PlacesList({
               </div>
             )}
           </div>
+
+          {squareAd && (
+            <div
+              style={{
+                backgroundColor: '#FAF8F4',
+                borderColor: 'var(--border-subtle)',
+                boxShadow: 'var(--shadow-card)',
+              }}
+              className="rounded-2xl border overflow-hidden"
+            >
+              {squareAd.media_type !== 'none' && squareAd.media_url && (
+                <div className="relative aspect-square bg-black/5">
+                  {squareAd.media_type === 'video' ? (
+                    <video
+                      src={squareAd.media_url}
+                      muted
+                      playsInline
+                      loop
+                      autoPlay
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={squareAd.media_url}
+                      alt={squareAd.title}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                  <span
+                    style={{ backgroundColor: '#D2F865', color: '#111827' }}
+                    className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold shadow-sm"
+                  >
+                    إعلان مدفوع • لاقيها
+                  </span>
+                </div>
+              )}
+              <div className="p-4 space-y-2.5">
+                {squareAd.media_type === 'none' && (
+                  <span
+                    style={{ backgroundColor: '#D2F865', color: '#111827' }}
+                    className="inline-block px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold"
+                  >
+                    إعلان مدفوع • لاقيها
+                  </span>
+                )}
+                <h4 className="text-[14.5px] font-extrabold leading-snug">{squareAd.title}</h4>
+                {squareAd.subtitle && (
+                  <p style={{ color: 'var(--text-muted)' }} className="text-[12px] font-medium">
+                    {squareAd.subtitle}
+                  </p>
+                )}
+                {squareAd.cta_url && (
+                  <a
+                    href={squareAd.cta_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ backgroundColor: '#FF4D29', color: '#FFFFFF' }}
+                    className="w-full py-2.5 rounded-xl text-[12.5px] font-extrabold flex items-center justify-center gap-1.5 hover:opacity-90 transition"
+                  >
+                    <span>{squareAd.cta_label || 'اكتشف المزيد'}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+          </Fragment>
         );
       })}
 
